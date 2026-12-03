@@ -1,0 +1,88 @@
+# SpeakUp — Advanced Features Architecture
+
+## Delivered modules
+
+### 1. Advanced Speech Analysis
+
+Frontend:
+- `src/lib/advanced-analysis.ts` — deterministic, local estimates for clarity, structure, vocabulary diversity and content completeness.
+- `src/components/TrainSection.tsx` — builds the report and displays the expanded rubric.
+- `src/lib/types.ts` — shared report and session fields.
+
+AI layer:
+- `POST /api/speech/coach` in `backend/server.js` — optional AI feedback for grammar and argumentation, plus audience reactions.
+- The request is made only when the signed-in user explicitly checks the AI-consent box.
+- The browser transcript is sent; raw microphone audio is not sent by this feature.
+- Without consent or an available AI provider, the UI uses clearly labelled local estimates. Grammar and argumentation remain unavailable rather than being fabricated.
+
+### 2. AI Virtual Audience
+
+- `src/components/VirtualAudience.tsx` — renders three audience members and their reactions.
+- `src/lib/advanced-analysis.ts` — local demo reactions when AI is unavailable or not authorized.
+- `POST /api/speech/coach` — produces three contextual reactions when AI is enabled.
+- The UI labels AI-generated feedback separately from the local simulation. It does not claim that simulated reactions are real people.
+
+### 3. Advanced Analytics
+
+- `src/components/AdvancedAnalytics.tsx` — average score, average words per minute, recorded practice time, score change, recent score chart and average quality dimensions.
+- `src/components/ProgressSection.tsx` — embeds the analytics panel in the existing progress area.
+- `backend/server.js` — stores optional metadata on each new session while retaining compatibility with old session records.
+
+## API contract
+
+`POST /api/speech/coach`
+
+Headers:
+- `Authorization: Bearer <existing SpeakUp token>`
+- `Content-Type: application/json`
+
+Request:
+
+```json
+{
+  "text": "The user's speech transcript",
+  "lang": "uz"
+}
+```
+
+Response:
+
+```json
+{
+  "feedback": {
+    "clarity": 0,
+    "structure": 0,
+    "vocabulary": 0,
+    "completeness": 0,
+    "grammar": 0,
+    "argumentation": 0,
+    "strengths": [],
+    "improvements": [],
+    "summary": "",
+    "source": "ai"
+  },
+  "audience": [
+    { "name": "Maya", "role": "audience.peer", "reaction": "...", "mood": "engaged" },
+    { "name": "Aziz", "role": "audience.analyst", "reaction": "...", "mood": "thinking" },
+    { "name": "Sam", "role": "audience.listener", "reaction": "...", "mood": "engaged" }
+  ]
+}
+```
+
+The values above describe the response shape, not fixed scores. The endpoint validates the AI response, limits transcript length, requires authentication and applies an IP-based request limit plus the existing daily AI counter.
+
+## Environment
+
+Set `MONGODB_URI` and `MONGODB_DB` as before. To enable AI, set at least one of:
+- `OPENAI_API_KEY` and optionally `OPENAI_MODEL`
+- `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_MODEL`
+
+Never commit real `.env` files or API keys. Use `.env.example` as a template. For local standalone backend configuration, copy `backend/.env.example` to `backend/.env`.
+
+## Verification
+
+- `node --check backend/server.js`
+- `npm run test:features`
+- TypeScript/TSX transpilation check was run for all source files.
+
+A full `next build` / full type check requires the project's complete npm dependencies. The dependency installation in the editing environment could not finish, so a production build could not be honestly marked as verified here.
